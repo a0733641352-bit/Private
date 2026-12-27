@@ -1,6 +1,5 @@
 fastapi
 uvicorn
-httpx
 psycopg[binary]
 pyluach
 python-multipart

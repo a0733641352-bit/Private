@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import httpx, psycopg
+import psycopg
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 from pyluach import dates
@@ -11,12 +11,9 @@ from pyluach import dates
 TZ = ZoneInfo("Asia/Jerusalem")
 SECRET, ADMIN, DB = os.environ["API_SECRET"], os.environ["ADMIN_KEY"], os.environ["DATABASE_URL"]
 MAX_PER_PHONE = int(os.getenv("MAX_PER_PHONE", "2"))
-BEFORE = timedelta(minutes=int(os.getenv("MINUTES_BEFORE", "60")))
-AFTER = timedelta(minutes=int(os.getenv("MINUTES_AFTER", "30")))
 MONTHS = "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר".split()
 PETITION = (Path(__file__).parent / "petition.txt").read_text(encoding="utf-8")
 app = FastAPI()
-_cache = {}
 
 
 def db():
@@ -41,46 +38,12 @@ def say(text):
     return ".".join("t-" + clean(line) for line in text.splitlines() if clean(line))
 
 
-def closed_now(now):
-    """סגור בשבת ובחג. אם אין זמנים, הקו סגור ליתר ביטחון."""
-    day = now.date()
-    if day not in _cache:
-        r = httpx.get("https://www.hebcal.com/hebcal", timeout=8, params={
-            "v": 1, "cfg": "json", "c": "on", "maj": "on", "i": "on", "M": "on",
-            "geo": "pos", "latitude": 32.0807, "longitude": 34.8338,
-            "tzid": "Asia/Jerusalem", "start": day - timedelta(days=5),
-            "end": day + timedelta(days=5)})
-        r.raise_for_status()
-        events = sorted(
-            (datetime.fromisoformat(i["date"]), i["category"])
-            for i in r.json()["items"] if i["category"] in ("candles", "havdalah"))
-        if not events:
-            raise ValueError("no times")
-        _cache.clear()
-        _cache[day] = events
-    start = None
-    for when, kind in _cache[day]:
-        if kind == "candles":
-            start = start or when
-        else:
-            if start and start - BEFORE <= now <= when + AFTER:
-                return True
-            start = None
-    return bool(start and now >= start - BEFORE)
-
-
 def bye(text):
     return f"id_list_message={say(text)}&go_to_folder=hangup"
 
 
 def handle(p):
     now = datetime.now(TZ)
-    try:
-        if closed_now(now):
-            return bye("הקו אינו פעיל בשבת ובחג")
-    except Exception:
-        return bye("הקו אינו זמין כעת\nנסו שוב מאוחר יותר")
-
     phone, call_id = p.get("ApiPhone", ""), re.sub(r"\W", "", p.get("ApiCallId", ""))[:40]
     if not phone.isdigit() or len(phone) < 9 or not call_id:
         return bye("לא ניתן לחתום ממספר חסוי")

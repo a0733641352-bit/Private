@@ -7,7 +7,7 @@
    - Build: `pip install -r requirements.txt`
    - Start: `uvicorn app:app --host 0.0.0.0 --port $PORT`
    - משתנים: `DATABASE_URL`, `API_SECRET`, `ADMIN_KEY` (שתי מחרוזות אקראיות, ארוכות ושונות, באותיות ובספרות)
-   - רשות: `MAX_PER_PHONE` (2), `MINUTES_BEFORE` (60), `MINUTES_AFTER` (30)
+   - רשות: `MAX_PER_PHONE` (2)
 4. **ימות המשיח**, קובץ `ext.ini` בשלוחה:
 ```
 type=api
